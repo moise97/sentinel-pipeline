@@ -1,0 +1,42 @@
+{
+  "01_clean_day.log": {
+    "labels": ["clean"],
+    "story": "Nothing malicious. All activity comes from internal 10.0.0.x IPs and known users (mo, deploy, backup). The two failed logins are followed seconds later by successes from the same internal IP — that's a human mistyping a password, not an attack. Recognizing a clean day is a real skill: most SOC shifts are mostly clean.",
+    "rules_note": "No rules should fire. If you called this clean, you avoided the #1 rookie mistake: seeing attacks everywhere."
+  },
+  "02_brute_force.log": {
+    "labels": ["brute_force"],
+    "story": "Classic fast brute force from 45.155.204.13: nine failed logins against root and admin in 36 seconds. No success — the attack failed. Key evidence: external IP, machine-speed timing (4-5 sec between attempts), privileged account targets.",
+    "rules_note": "ssh_brute_force fires (>=5 fails in 10 min). No compromise occurred, so severity stays HIGH, not CRITICAL."
+  },
+  "03_enumeration.log": {
+    "labels": ["enumeration"],
+    "story": "Username enumeration from 91.240.118.29: seven 'Invalid user' probes (admin, ubuntu, pi, git, mysql, nagios, tomcat) in 27 seconds. These are default service-account names — the attacker is scanning for lazily configured boxes. No password was ever tested; every username failed to exist.",
+    "rules_note": "username_enumeration fires (>=4 distinct invalid usernames). Note this is recon, not exploitation — MEDIUM severity."
+  },
+  "04_compromise.log": {
+    "labels": ["compromise", "brute_force"],
+    "story": "The bad one. 185.220.101.44 fails five times against 'backup' then SUCCEEDS at 12:44:39 — and logs in AGAIN 14 minutes later. That second login is the tell: the attacker verified their access works. The 'backup' account likely had a weak password. This is an active compromise requiring immediate response: kill sessions, lock the account, rotate credentials.",
+    "rules_note": "Both ssh_brute_force and success_after_failures fire. CRITICAL. If you only said brute_force and missed the success line, that's the miss that matters most in real life."
+  },
+  "05_slow_brute_force.log": {
+    "labels": ["brute_force"],
+    "story": "A LOW-AND-SLOW brute force from 103.75.190.8: twelve failures against root, but spaced 25-30 minutes apart across six hours. The attacker deliberately stays under rate-based detection thresholds. The evidence is the pattern: same IP, same target, metronome-regular spacing, zero successes, all day long. Humans don't fail a login every 28 minutes for six hours.",
+    "rules_note": "TEACHING SCENARIO: ssh_brute_force does NOT fire — the 10-minute window never contains 5 failures. Our rule has a blind spot, and you just found it. This is exactly why detection engineering is a job: your next task is writing a rule that catches this (hint: count failures per IP per DAY, not per 10 minutes)."
+  },
+  "06_false_positive.log": {
+    "labels": ["clean"],
+    "story": "FALSE POSITIVE scenario. User 'mo' fails four times then succeeds — but look at the source: 10.0.0.5, an internal IP, mo's usual machine, at 8:30 AM on a workday, with human-speed timing (15-20 sec between tries). That's someone who changed their password yesterday and kept typing the old one. Context (internal IP, known user, human timing) turns an alert into a non-event.",
+    "rules_note": "TEACHING SCENARIO: success_after_failures FIRES here (4 fails then success) — but it's a false positive. Rules see patterns; analysts see context. Triaging false positives is 60-80% of a real Tier 1 SOC job. A possible fix: whitelist internal 10.0.0.x IPs or require the failures to be machine-speed."
+  },
+  "07_distributed.log": {
+    "labels": ["brute_force"],
+    "story": "DISTRIBUTED brute force (botnet-style): six different IPs from 198.51.100.x each fail 1-3 times against root within five minutes. No single IP crosses the threshold — that's the point. The attacker spread the attempts across a botnet to evade per-IP detection. The tells: all targeting root, tight time cluster, sequential-looking IP range, no legitimate traffic from any of them.",
+    "rules_note": "TEACHING SCENARIO: no rule fires — every rule in detect.py groups by single IP. Blind spot #2 found. The fix is a rule that counts failures per TARGET ACCOUNT across all IPs (hint: group by user instead of by source_ip)."
+  },
+  "08_mixed_attack.log": {
+    "labels": ["enumeration", "brute_force", "compromise"],
+    "story": "A full attack day with three separate actors: 91.240.118.55 runs username enumeration at 09:20 (recon), 45.155.204.88 brute-forces 'admin' at 10:41 and fails, and 185.220.101.99 brute-forces 'backup' at 12:15 and GETS IN. Three incidents, three severities, one queue. Real shifts look like this — the skill is triaging: the compromise gets handled first, the failed brute force gets blocked, the recon gets noted.",
+    "rules_note": "All three rules fire, on three different IPs. Full credit requires catching all three actors — partial credit if you found the compromise but missed the recon."
+  }
+}

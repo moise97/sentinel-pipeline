@@ -42,6 +42,18 @@ CREATE TABLE IF NOT EXISTS incidents (
     last_seen    TEXT NOT NULL        -- timestamp of latest supporting event
 );
 
+-- Threat-intel cache: one row per external IP we've looked up.
+-- Cache-first lookups keep us inside AbuseIPDB's free-tier rate limit.
+CREATE TABLE IF NOT EXISTS ip_reputation (
+    ip            TEXT PRIMARY KEY,
+    abuse_score   INTEGER NOT NULL,   -- 0-100 AbuseIPDB confidence score
+    country       TEXT NOT NULL,
+    isp           TEXT NOT NULL,
+    total_reports INTEGER NOT NULL,
+    last_reported TEXT NOT NULL,
+    fetched_at    TEXT NOT NULL       -- when WE fetched it (drives cache expiry)
+);
+
 -- Indexes make lookups by IP fast — matters once you ingest big logs.
 CREATE INDEX IF NOT EXISTS idx_events_ip ON events(source_ip);
 CREATE INDEX IF NOT EXISTS idx_incidents_ip ON incidents(source_ip);
