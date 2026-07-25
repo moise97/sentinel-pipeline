@@ -1,0 +1,44 @@
+# .github/workflows/ci.yml
+#
+# CI = "continuous integration". This file tells GitHub to run our test
+# suite AUTOMATICALLY on every push and pull request. If the tests
+# pass, the commit gets a green check on GitHub. If they fail, a red X.
+# Recruiters and open-source contributors see that badge and instantly
+# know whether your code is in a shippable state.
+#
+# The whole thing runs in a clean Ubuntu virtual machine, so it also
+# proves the project works on a machine other than yours — the single
+# most valuable thing CI does.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.12"]     # test on two Python versions
+
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run pytest
+        run: pytest -v
